@@ -1,15 +1,16 @@
-# Vibe Solar 5.3
+# Vibe Solar 5.4
 
-## Novità
-- Load Planner: configurazione dei dispositivi con potenza e fascia oraria locale.
-- Supporto a fasce notturne che attraversano la mezzanotte e selezione dei giorni della settimana nel modello dati.
-- Riepilogo dei consumi medi settimanali e del picco simultaneo configurato.
-- Outlook energetico sulle successive 72 ore, con produzione meteo e consumi programmati.
-- Persistenza dei profili di carico in locale e in Google Sheets tramite la nuova colonna `Profili_Carico_JSON`.
-- Cache PWA aggiornata alla versione 5.3.
+## Energy Intelligence
+- Nuova sezione di controllo energetico con flussi FV → carichi → accumulo.
+- Motore orario di dispatch con autoconsumo diretto, accumulo surplus, scarica nei deficit, DoD, efficienze e limiti di carica/scarica.
+- Inclusione della power station solo quando il suo SoC è conosciuto.
+- Confronto tra tre scenari di consumo.
+- Centro notifiche con regole trasparenti per deficit, riserva bassa, surplus e accumulo non configurato.
+- Stima economica e ambientale configurabile.
+- Esportazione CSV delle serie orarie e backup JSON dei dati impianto.
+- Aggiornamento versione PWA e cache Service Worker.
 
-## Note di correttezza
-- Le previsioni meteo restano stime, non misure hardware.
-- I profili appena aggiunti si applicano tutti i giorni; la struttura dati supporta anche selezione dei giorni.
-- Se non sono configurati profili, il sistema mantiene il consumo medio e le ore/giorno precedentemente impostati.
-- Per la sincronizzazione cloud è necessario aggiornare e ridistribuire `backend/Code.gs`.
+## Limiti dichiarati
+- Il modello aggrega batteria servizi e power station in un accumulo equivalente quando lo SoC della power station è noto.
+- Non è collegato a hardware e non produce misure reali.
+- Le stime economiche non sono una previsione contrattuale dei ricavi.

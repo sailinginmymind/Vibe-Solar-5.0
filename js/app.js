@@ -8,6 +8,7 @@ import { Weather } from './services/weather.js';
 import { LocationService } from './services/location.js';
 import { Forecast } from './services/forecast.js';
 import { LoadEngine } from './engines/loads.js';
+import { ControlCenter } from './engines/control-center.js';
 
 const $ = id => document.getElementById(id);
 const today = new Date();
@@ -249,6 +250,7 @@ function switchView(name) {
     systems: ['SYSTEM MANAGER', 'I miei impianti'],
     analytics: ['ENERGY ANALYTICS', 'Produzione'],
     simulator: ['SOLAR LAB', 'Simulatore'],
+    control: ['ENERGY INTELLIGENCE', 'Energy Intelligence'],
     settings: ['PREFERENCES', 'Configurazione']
   };
 
@@ -256,6 +258,7 @@ function switchView(name) {
   $('page-title').textContent = titles[name][1];
 
   if (name === 'simulator') updateSimulator();
+  if (name === 'control') renderControlCenter();
 }
 
 function buildForecast() {
@@ -430,9 +433,78 @@ function renderAll() {
   renderBars(forecast.todaySeries);
   renderLoadPlanner(s);
   renderHorizon(s, forecast);
+  renderControlCenter();
   renderSystems();
   updateSimulator();
   updateWeatherUI();
+}
+
+function controlSeries() {
+  const forecast = state.lastForecast || buildForecast();
+  const now = Date.now();
+  const series = (forecast?.series || []).filter(p => new Date(p.time).getTime() >= now - 30 * 60000).slice(0, 72);
+  return series.length ? series : (forecast?.todaySeries || []);
+}
+
+function renderControlCenter() {
+  if (!$('control-scenario')) return;
+  const s = active();
+  if (!s) return;
+  const series = controlSeries();
+  const scenario = $('control-scenario').value || 'base';
+  const options = {
+    tariff: Number($('control-tariff').value || localStorage.getItem('vibe_tariff') || 0.30),
+    exportTariff: Number($('control-export').value || localStorage.getItem('vibe_export_tariff') || 0.08),
+    co2: Number($('control-co2').value || localStorage.getItem('vibe_co2_factor') || 0.23)
+  };
+  const result = ControlCenter.simulate(s, series, { scenario });
+  const economics = ControlCenter.economics(result, options);
+  const alerts = ControlCenter.alerts(result, s);
+  const money = n => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(n);
+  $('ctl-pv').textContent = `${(result.pvWh / 1000).toFixed(2)} kWh`;
+  $('ctl-coverage').textContent = `${Math.round(result.loadWh ? result.servedWh / result.loadWh * 100 : 100)}%`;
+  $('ctl-soc').textContent = result.finalSoc === null ? 'N/D' : `${Math.round(result.finalSoc)}%`;
+  $('ctl-value').textContent = money(economics.totalEuro);
+  $('flow-pv').textContent = `${(result.pvWh / 1000).toFixed(2)} kWh`;
+  $('flow-load').textContent = `${(result.loadWh / 1000).toFixed(2)} kWh`;
+  $('flow-battery').textContent = result.capacityWh ? `${Math.round(result.finalSoc)}% SoC` : 'Non configurata';
+  $('flow-unserved').textContent = `${(result.unservedWh / 1000).toFixed(2)} kWh`;
+  $('flow-curtailed').textContent = `${(result.curtailedWh / 1000).toFixed(2)} kWh`;
+  $('impact-avoided').textContent = money(economics.avoidedEuro);
+  $('impact-export').textContent = money(economics.exportEuro);
+  $('impact-co2').textContent = `${economics.avoidedCo2Kg.toFixed(2)} kg`;
+  $('impact-autonomy').textContent = result.autonomyHours === null ? 'N/D' : `${result.autonomyHours.toFixed(1)} h`;
+  $('control-alerts').innerHTML = alerts.map(a => `<div class="control-alert ${a.level}"><div><b>${escapeHtml(a.title)}</b><span>${escapeHtml(a.detail)}</span></div></div>`).join('');
+  $('control-source').innerHTML = `<i></i> ${state.lastForecast?.source === 'forecast' ? 'PREVISIONE METEO' : 'SIMULAZIONE'}`;
+  const chart = $('control-chart');
+  if (chart && result.rows.length) {
+    const maxW = Math.max(1, ...result.rows.map(r => Math.max(r.pvWh, r.loadWh) / Math.max(0.01, series[r.index]?.durationHours || 1)));
+    const x = i => result.rows.length < 2 ? 450 : i / (result.rows.length - 1) * 880 + 10;
+    const y = w => 205 - Math.min(1, w / maxW) * 180;
+    const pathFor = fn => result.rows.map((r,i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${fn(r,i).toFixed(1)}`).join(' ');
+    const pvPath = pathFor((r,i) => y(r.pvWh / Math.max(0.01, series[i]?.durationHours || 1)));
+    const loadPath = pathFor((r,i) => y(r.loadWh / Math.max(0.01, series[i]?.durationHours || 1)));
+    const socPath = pathFor(r => r.soc == null ? 205 : 205 - r.soc * 1.8);
+    const grid = [25,70,115,160,205].map(v => `<line x1="10" y1="${v}" x2="890" y2="${v}" stroke="#34465e" stroke-dasharray="3 6"/>`).join('');
+    chart.innerHTML = `${grid}<path d="${pvPath}" fill="none" stroke="#f6b94b" stroke-width="3" stroke-linecap="round"/><path d="${loadPath}" fill="none" stroke="#5bc6e8" stroke-width="2.5" stroke-dasharray="6 5"/><path d="${socPath}" fill="none" stroke="#55d6a1" stroke-width="2" stroke-linecap="round"/>`;
+  }
+  const scenarios = [
+    ['Risparmio', 'economy'], ['Bilanciato', 'base'], ['Intensivo', 'intensive']
+  ].map(([label, key]) => {
+    const r = ControlCenter.simulate(s, series, { scenario: key });
+    const coverage = r.loadWh ? r.servedWh / r.loadWh * 100 : 100;
+    return { label, coverage, soc: r.finalSoc, deficit: r.unservedWh };
+  });
+  $('scenario-compare').innerHTML = scenarios.map(r => `<div class="scenario-row"><span>${r.label}</span><div class="scenario-track"><i style="width:${Math.max(0, Math.min(100, r.coverage))}%"></i></div><b>${Math.round(r.coverage)}%</b></div>`).join('');
+  $('control-updated').textContent = `${series.length} intervalli · ${state.lastForecast?.source === 'forecast' ? 'previsione meteo' : 'simulazione'} · aggiornato ${new Date().toLocaleTimeString('it-IT', {hour:'2-digit',minute:'2-digit'})}`;
+  window.__vibeControlResult = { result, economics, series, scenario };
+}
+
+function downloadBlob(name, content, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function renderBars(series) {
@@ -698,6 +770,26 @@ async function searchLocation() {
 }
 
 function bind() {
+  ['control-scenario','control-tariff','control-export','control-co2'].forEach(id => {
+    $(id)?.addEventListener('change', () => {
+      if (id === 'control-tariff') localStorage.setItem('vibe_tariff', $('control-tariff').value);
+      if (id === 'control-export') localStorage.setItem('vibe_export_tariff', $('control-export').value);
+      if (id === 'control-co2') localStorage.setItem('vibe_co2_factor', $('control-co2').value);
+      renderControlCenter();
+    });
+  });
+  $('control-recalc')?.addEventListener('click', renderControlCenter);
+  $('control-export-csv')?.addEventListener('click', () => {
+    const data = window.__vibeControlResult;
+    if (!data) return toast('Nessuna simulazione disponibile');
+    const rows = [['timestamp','pv_Wh','load_Wh','direct_Wh','battery_charge_Wh','battery_output_Wh','unserved_Wh','curtailed_Wh','soc_percent'], ...data.result.rows.map(r => [r.time,r.pvWh,r.loadWh,r.directWh,r.chargeInputWh,r.batteryOutWh,r.unservedWh,r.curtailedWh,r.soc ?? ''])];
+    const csv = rows.map(row => row.map(v => `"${String(v ?? '').replaceAll('"','""')}"`).join(';')).join('\n');
+    downloadBlob('vibe-solar-simulazione.csv', '\ufeff' + csv, 'text/csv;charset=utf-8');
+  });
+  $('control-export-json')?.addEventListener('click', () => {
+    const payload = { app:'Vibe Solar', version:'5.4.0', exportedAt:new Date().toISOString(), activeId:state.activeId, systems:state.systems, location:state.location, tariffs:{buy:$('control-tariff').value,export:$('control-export').value,co2:$('control-co2').value} };
+    downloadBlob('vibe-solar-backup.json', JSON.stringify(payload,null,2), 'application/json');
+  });
   $('load-form').addEventListener('submit', async e => {
     e.preventDefault();
     const s = active(); if (!s) return;
@@ -875,6 +967,9 @@ function registerSW() {
 }
 
 function init() {
+  if ($('control-tariff')) $('control-tariff').value = localStorage.getItem('vibe_tariff') || '0.30';
+  if ($('control-export')) $('control-export').value = localStorage.getItem('vibe_export_tariff') || '0.08';
+  if ($('control-co2')) $('control-co2').value = localStorage.getItem('vibe_co2_factor') || '0.23';
   bind();
 
   if (Storage.authenticated() && Storage.user()) {

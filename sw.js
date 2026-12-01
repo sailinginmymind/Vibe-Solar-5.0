@@ -1,4 +1,4 @@
-const CACHE = 'vibe-solar-v5.3.0';
+const CACHE = 'vibe-solar-v5.4.0';
 const CORE = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const CORE = [
   './js/engines/battery.js',
   './js/engines/energy.js',
   './js/engines/loads.js',
+  './js/engines/control-center.js',
   './js/services/weather.js',
   './js/services/location.js',
   './js/services/forecast.js',

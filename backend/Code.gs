@@ -1,5 +1,5 @@
 /**
- * VIBE SOLAR 5.3 — Google Apps Script backend
+ * VIBE SOLAR 5.4 — backend compatibile con API V5.3
  * Mantiene la struttura Login esistente (username in A, password in B)
  * e le azioni legacy login / salvaDatiCamper / getDatiCamper.
  * Estende Systems con i parametri del motore energetico V5.

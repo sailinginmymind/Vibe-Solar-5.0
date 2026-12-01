@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Vibe Solar">
-  <meta name="description" content="Vibe Solar 5.3 — controllo e simulazione dei tuoi impianti energetici.">
-  <title>Vibe Solar 5.3</title>
+  <meta name="description" content="Vibe Solar 5.4 — controllo e simulazione dei tuoi impianti energetici.">
+  <title>Vibe Solar 5.4</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -19,7 +19,7 @@
     <div class="login-card">
       <div class="brand-mark">☀</div>
       <div class="eyebrow">ENERGY MANAGEMENT</div>
-      <h1>Vibe Solar <span>5.3</span></h1>
+      <h1>Vibe Solar <span>5.4</span></h1>
       <p class="muted">Il tuo ecosistema energetico, in un unico posto.</p>
       <form id="login-form">
         <label>Username<input id="username" autocomplete="username" required placeholder="Il tuo username"></label>
@@ -28,19 +28,20 @@
         <button class="btn primary full" id="login-btn">Accedi <span>→</span></button>
         <p id="login-error" class="error" role="alert"></p>
       </form>
-      <div class="login-foot">Accesso tramite Google Apps Script · V5.3</div>
+      <div class="login-foot">Accesso tramite Google Apps Script · V5.4</div>
     </div>
   </div>
 
   <div id="app-shell" class="app-shell hidden">
     <aside class="sidebar">
-      <a class="brand" href="#overview"><span class="brand-icon">☀</span><span>VIBE <b>SOLAR</b><small>CONTROL CENTER 5.3</small></span></a>
+      <a class="brand" href="#overview"><span class="brand-icon">☀</span><span>VIBE <b>SOLAR</b><small>ENERGY INTELLIGENCE 5.4</small></span></a>
       <div class="side-label">WORKSPACE</div>
       <nav id="main-nav">
         <button class="nav-item active" data-view="overview"><span>◫</span> Panoramica</button>
         <button class="nav-item" data-view="systems"><span>▦</span> I miei impianti</button>
         <button class="nav-item" data-view="analytics"><span>⌁</span> Produzione</button>
         <button class="nav-item" data-view="simulator"><span>◉</span> Simulatore</button>
+        <button class="nav-item" data-view="control"><span>⌘</span> Energy Intelligence</button>
         <button class="nav-item" data-view="settings"><span>⚙</span> Configurazione</button>
       </nav>
       <div class="sidebar-bottom">
@@ -320,6 +321,36 @@
         </div>
       </section>
 
+      <section id="view-control" class="view">
+        <div class="page-intro control-intro"><div><div class="eyebrow">VIBE SOLAR · ENERGY INTELLIGENCE</div><h1>La cabina di regia.</h1><p class="muted">Scenari, autonomia, convenienza e criticità: un unico modello per prendere decisioni energetiche.</p></div><span class="source-pill" id="control-source"><i></i> MODELLO SIMULATO</span></div>
+        <div class="control-toolbar panel">
+          <label>Scenario operativo<select id="control-scenario"><option value="base">Bilanciato · consumi normali</option><option value="economy">Risparmio · consumi −25%</option><option value="intensive">Intensivo · consumi +30%</option></select></label>
+          <label>Prezzo energia acquistata (€ / kWh)<input id="control-tariff" type="number" min="0" max="5" step="0.01" value="0.30"></label>
+          <label>Valore energia eccedente (€ / kWh)<input id="control-export" type="number" min="0" max="5" step="0.01" value="0.08"></label>
+          <label>Fattore emissioni (kg CO₂ / kWh)<input id="control-co2" type="number" min="0" max="2" step="0.01" value="0.23"></label>
+          <button class="btn primary" id="control-recalc">Ricalcola scenario</button>
+        </div>
+        <div class="control-kpis">
+          <article class="control-kpi"><span>ENERGIA FV NELL’ORIZZONTE</span><b id="ctl-pv">—</b><small>Produzione prevista / simulata</small></article>
+          <article class="control-kpi"><span>CARICHI COPERTI</span><b id="ctl-coverage">—</b><small>Quota della domanda servita</small></article>
+          <article class="control-kpi"><span>STATO FINALE BATTERIA</span><b id="ctl-soc">—</b><small>Stima al termine dell’orizzonte</small></article>
+          <article class="control-kpi"><span>VALORE ENERGETICO</span><b id="ctl-value">—</b><small>Risparmio + valorizzazione teorica</small></article>
+        </div>
+        <div class="control-grid">
+          <article class="panel flow-panel"><div class="panel-head"><div><div class="eyebrow">ENERGY FLOW</div><h3>Dove va l’energia</h3></div><span class="subtle-tag">DISPATCH ORARIO</span></div>
+            <div class="energy-flow"><div class="flow-node solar-node"><span>☀</span><b>Fotovoltaico</b><strong id="flow-pv">—</strong></div><div class="flow-arrows"><i>↓</i><small>autoconsumo diretto</small><i>↘</i><small>carica accumulo</small></div><div class="flow-node load-node"><span>⌂</span><b>Carichi</b><strong id="flow-load">—</strong></div><div class="flow-node battery-node"><span>▰</span><b>Batteria</b><strong id="flow-battery">—</strong></div></div>
+            <div class="flow-foot"><span>Energia non servita <b id="flow-unserved">—</b></span><span>Surplus non utilizzato <b id="flow-curtailed">—</b></span></div>
+          </article>
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">EARLY WARNING</div><h3>Centro notifiche</h3></div><span class="subtle-tag">REGOLE DI CONTROLLO</span></div><div id="control-alerts" class="control-alerts"></div></article>
+        </div>
+        <article class="panel control-chart-panel"><div class="panel-head"><div><div class="eyebrow">72H ENERGY TIMELINE</div><h3>Produzione, domanda e stato di carica</h3></div><span class="subtle-tag">INTERVALLI DISPONIBILI</span></div><div class="control-chart-legend"><span><i class="solar-legend"></i> FV</span><span><i class="load-legend"></i> Carichi</span><span><i class="soc-legend"></i> SoC</span></div><svg id="control-chart" viewBox="0 0 900 230" preserveAspectRatio="none" role="img" aria-label="Andamento energetico nelle prossime 72 ore"></svg><p class="note">Potenza oraria equivalente e SoC stimato dal modello di dispatch. Non sono letture hardware.</p></article>
+        <div class="control-grid lower">
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">SCENARIO COMPARISON</div><h3>Tre modi di usare l’impianto</h3></div></div><div id="scenario-compare" class="scenario-compare"></div></article>
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">IMPACT & ECONOMICS</div><h3>Impatto stimato</h3></div></div><div class="impact-list"><div><span>Risparmio energia autoconsumata</span><b id="impact-avoided">—</b></div><div><span>Valore teorico del surplus</span><b id="impact-export">—</b></div><div><span>CO₂ evitata</span><b id="impact-co2">—</b></div><div><span>Autonomia residua</span><b id="impact-autonomy">—</b></div></div><p class="note">Stime indicative, non rendicontazione economica o misura certificata. Non includono costi d’impianto, degrado, tasse, tariffe contrattuali o limiti normativi di immissione.</p></article>
+        </div>
+        <div class="control-actions"><button class="btn secondary" id="control-export-csv">↓ Esporta simulazione CSV</button><button class="btn secondary" id="control-export-json">↓ Backup configurazione JSON</button><span id="control-updated" class="muted">Calcolo non ancora eseguito</span></div>
+      </section>
+
       <section id="view-settings" class="view">
         <div class="page-intro"><div><h1>Configurazione</h1><p class="muted">Preferenze, sincronizzazione e informazioni sul progetto.</p></div></div>
         <div class="settings-grid">
@@ -342,16 +373,16 @@
           </article>
           <article class="panel">
             <div class="eyebrow">APPLICAZIONE</div>
-            <h3>Vibe Solar 5.3</h3>
+            <h3>Vibe Solar 5.4</h3>
             <p class="muted">Progressive Web App · Multi-impianto · Modulare</p>
-            <div class="setting-row"><span>Versione</span><b>5.3.0</b></div>
+            <div class="setting-row"><span>Versione</span><b>5.4.0</b></div>
             <div class="setting-row"><span>Cache offline</span><b>Attiva</b></div>
             <div class="setting-row"><span>Motore solare</span><b>Posizione + meteo</b></div>
           </article>
         </div>
       </section>
 
-      <footer class="app-footer"><span>VIBE SOLAR <b>5.3</b></span><span>Energy, made visible.</span></footer>
+      <footer class="app-footer"><span>VIBE SOLAR <b>5.4</b></span><span>Energy, made visible.</span></footer>
     </main>
   </div>
 
