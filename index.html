@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Vibe Solar">
-  <meta name="description" content="Vibe Solar 5.2 — controllo e simulazione dei tuoi impianti energetici.">
-  <title>Vibe Solar 5.2</title>
+  <meta name="description" content="Vibe Solar 5.3 — controllo e simulazione dei tuoi impianti energetici.">
+  <title>Vibe Solar 5.3</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -19,7 +19,7 @@
     <div class="login-card">
       <div class="brand-mark">☀</div>
       <div class="eyebrow">ENERGY MANAGEMENT</div>
-      <h1>Vibe Solar <span>5.2</span></h1>
+      <h1>Vibe Solar <span>5.3</span></h1>
       <p class="muted">Il tuo ecosistema energetico, in un unico posto.</p>
       <form id="login-form">
         <label>Username<input id="username" autocomplete="username" required placeholder="Il tuo username"></label>
@@ -28,13 +28,13 @@
         <button class="btn primary full" id="login-btn">Accedi <span>→</span></button>
         <p id="login-error" class="error" role="alert"></p>
       </form>
-      <div class="login-foot">Accesso tramite Google Apps Script · V5.2</div>
+      <div class="login-foot">Accesso tramite Google Apps Script · V5.3</div>
     </div>
   </div>
 
   <div id="app-shell" class="app-shell hidden">
     <aside class="sidebar">
-      <a class="brand" href="#overview"><span class="brand-icon">☀</span><span>VIBE <b>SOLAR</b><small>CONTROL CENTER 5.2</small></span></a>
+      <a class="brand" href="#overview"><span class="brand-icon">☀</span><span>VIBE <b>SOLAR</b><small>CONTROL CENTER 5.3</small></span></a>
       <div class="side-label">WORKSPACE</div>
       <nav id="main-nav">
         <button class="nav-item active" data-view="overview"><span>◫</span> Panoramica</button>
@@ -175,6 +175,30 @@
             </div>
           </article>
         </div>
+
+        <article class="panel load-planner-panel">
+          <div class="panel-head"><div><div class="eyebrow">LOAD PLANNER</div><h3>Programmazione dei carichi</h3></div><span class="subtle-tag">PROFILI DI CONSUMO</span></div>
+          <p class="note">Aggiungi dispositivi e fasce orarie: il planner li usa per stimare consumi e autonomia. Gli orari sono quelli locali del luogo dell'impianto.</p>
+          <form id="load-form" class="load-form">
+            <label>Dispositivo<input id="load-name" maxlength="60" required placeholder="Es. Frigorifero"></label>
+            <label>Potenza (W)<input id="load-power" type="number" min="0" max="100000" step="1" required value="60"></label>
+            <label>Accensione<input id="load-start" type="time" required value="08:00"></label>
+            <label>Spegnimento<input id="load-end" type="time" required value="20:00"></label>
+            <button class="btn primary" type="submit">＋ Aggiungi carico</button>
+          </form>
+          <div id="load-list" class="load-list"><p class="muted">Nessun carico programmato.</p></div>
+          <div class="load-summary"><div><span>Consumo medio giornaliero</span><b id="load-daily">—</b></div><div><span>Picco simultaneo configurato</span><b id="load-peak">—</b></div></div>
+        </article>
+        <article class="panel horizon-panel">
+          <div class="panel-head"><div><div class="eyebrow">ENERGY OUTLOOK</div><h3>Previsione energetica 72 ore</h3></div><span class="subtle-tag" id="horizon-source">IN ATTESA</span></div>
+          <div class="horizon-grid">
+            <div><span>Produzione prevista</span><b id="horizon-production">—</b></div>
+            <div><span>Consumi programmati</span><b id="horizon-load">—</b></div>
+            <div><span>Energia non servita</span><b id="horizon-deficit">—</b></div>
+            <div><span>SoC finale batteria</span><b id="horizon-soc">—</b></div>
+          </div>
+          <p class="note" id="horizon-note">La previsione richiede dati meteo. Senza meteo viene mostrata una simulazione chiaramente identificata.</p>
+        </article>
 
         <article class="panel balance-panel">
           <div class="panel-head">
@@ -318,16 +342,16 @@
           </article>
           <article class="panel">
             <div class="eyebrow">APPLICAZIONE</div>
-            <h3>Vibe Solar 5.2</h3>
+            <h3>Vibe Solar 5.3</h3>
             <p class="muted">Progressive Web App · Multi-impianto · Modulare</p>
-            <div class="setting-row"><span>Versione</span><b>5.2.0</b></div>
+            <div class="setting-row"><span>Versione</span><b>5.3.0</b></div>
             <div class="setting-row"><span>Cache offline</span><b>Attiva</b></div>
             <div class="setting-row"><span>Motore solare</span><b>Posizione + meteo</b></div>
           </article>
         </div>
       </section>
 
-      <footer class="app-footer"><span>VIBE SOLAR <b>5.2</b></span><span>Energy, made visible.</span></footer>
+      <footer class="app-footer"><span>VIBE SOLAR <b>5.3</b></span><span>Energy, made visible.</span></footer>
     </main>
   </div>
 

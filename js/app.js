@@ -7,6 +7,7 @@ import { EnergyEngine } from './engines/energy.js';
 import { Weather } from './services/weather.js';
 import { LocationService } from './services/location.js';
 import { Forecast } from './services/forecast.js';
+import { LoadEngine } from './engines/loads.js';
 
 const $ = id => document.getElementById(id);
 const today = new Date();
@@ -41,7 +42,8 @@ const DEFAULTS = {
   noct: 45,
   avgLoadW: 80,
   loadHours: 24,
-  source: 'simulation'
+  source: 'simulation',
+  loadProfiles: []
 };
 
 const defaultSystem = () => ({
@@ -57,7 +59,8 @@ function normalizeSystem(s) {
     ...(s || {}),
     id: s?.id || uid(),
     name: s?.name || 'Il mio impianto',
-    updatedAt: s?.updatedAt || new Date().toISOString()
+    updatedAt: s?.updatedAt || new Date().toISOString(),
+    loadProfiles: Array.isArray(s?.loadProfiles) ? s.loadProfiles.map(p => LoadEngine.normalize(p)) : []
   };
   // In V5.0 `panels` indicava la potenza totale. Migriamo una sola volta
   // al nuovo significato: potenza nominale del singolo pannello.
@@ -299,6 +302,45 @@ function drawChart(series, wp, loadW) {
   `;
 }
 
+function forecastLoadSeries(series, profiles, offsetSeconds = 0, fallbackW = 0) {
+  return series.map(item => {
+    const shifted = new Date(new Date(item.time).getTime() + offsetSeconds * 1000);
+    const activeW = profiles.length ? LoadEngine.wattsAt(profiles, shifted) : fallbackW;
+    return { ...item, load: activeW, loadWh: activeW * Math.max(0, Number(item.durationHours) || 1) };
+  });
+}
+
+function renderLoadPlanner(s) {
+  const profiles = Array.isArray(s.loadProfiles) ? s.loadProfiles : [];
+  const host = $('load-list');
+  if (!host) return;
+  host.innerHTML = profiles.length ? profiles.map(p => {
+    const start = `${String(Math.floor(p.startHour)).padStart(2,'0')}:${String(Math.round((p.startHour % 1) * 60)).padStart(2,'0')}`;
+    const end = `${String(Math.floor(p.endHour)).padStart(2,'0')}:${String(Math.round((p.endHour % 1) * 60)).padStart(2,'0')}`;
+    return `<div class="load-item"><div><b>${escapeHtml(p.name)}</b><small>${fmt(p.powerW)} W · ${start}–${end}</small></div><button class="mini-action danger" data-remove-load="${escapeHtml(p.id)}" aria-label="Rimuovi ${escapeHtml(p.name)}">Rimuovi</button></div>`;
+  }).join('') : '<p class="muted">Nessun carico programmato. Verrà usato il consumo medio configurato nell’impianto.</p>';
+  const summary = LoadEngine.summary(profiles);
+  $('load-daily').textContent = profiles.length ? `${(summary.averageDailyWh / 1000).toFixed(2)} kWh/giorno (media settimanale)` : `${(Number(s.avgLoadW || 0) * Number(s.loadHours || 0) / 1000).toFixed(2)} kWh/giorno (stima semplice)`;
+  $('load-peak').textContent = `${fmt(summary.peakW)} W`;
+}
+
+function renderHorizon(s, forecast) {
+  const now = Date.now();
+  const offset = Number(forecast.utcOffsetSeconds) || 0;
+  const horizon = (forecast.series || []).filter(p => new Date(p.time).getTime() >= now - 30 * 60000).slice(0, 72);
+  const fallbackW = s.loadProfiles?.length ? 0 : (Number(s.avgLoadW) || 0) * (Number(s.loadHours) || 0) / 24;
+  const withLoads = forecastLoadSeries(horizon, s.loadProfiles || [], offset, fallbackW);
+  const balance = EnergyEngine.balance(s, withLoads, { loadWhPerHour: fallbackW, loadW: fallbackW });
+  $('horizon-production').textContent = `${(balance.totalProduction / 1000).toFixed(2)} kWh`;
+  $('horizon-load').textContent = `${(balance.totalLoad / 1000).toFixed(2)} kWh`;
+  $('horizon-deficit').textContent = `${(balance.totalDeficit / 1000).toFixed(2)} kWh`;
+  $('horizon-soc').textContent = s.batteryAh > 0 ? `${fmt(balance.finalSoc)}%` : 'N/D';
+  $('horizon-source').textContent = forecast.source === 'forecast' ? 'METEO · PREVISIONE' : 'SIMULAZIONE';
+  $('horizon-note').textContent = horizon.length
+    ? `Orizzonte di ${horizon.length} intervalli orari. ${forecast.source === 'forecast' ? 'Produzione da previsione Open-Meteo.' : 'Meteo non disponibile: produzione simulata, non misurata.'} I consumi derivano dai profili programmati o dal consumo medio configurato.`
+    : 'Dati orari non disponibili per costruire la previsione a 72 ore.';
+}
+
 function renderAll() {
   const s = active();
   if (!s) return;
@@ -386,6 +428,8 @@ function renderAll() {
     forecast.source === 'forecast' ? 'PREVISIONE' : 'SIMULAZIONE';
 
   renderBars(forecast.todaySeries);
+  renderLoadPlanner(s);
+  renderHorizon(s, forecast);
   renderSystems();
   updateSimulator();
   updateWeatherUI();
@@ -654,6 +698,22 @@ async function searchLocation() {
 }
 
 function bind() {
+  $('load-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const s = active(); if (!s) return;
+    const [sh, sm] = $('load-start').value.split(':').map(Number);
+    const [eh, em] = $('load-end').value.split(':').map(Number);
+    const profile = LoadEngine.normalize({ id: uid(), name: $('load-name').value, powerW: num($('load-power').value, 0), startHour: sh + sm / 60, endHour: eh + em / 60, days: [0,1,2,3,4,5,6], enabled: true });
+    if (!profile.name || profile.powerW <= 0 || profile.startHour === profile.endHour) { toast('Controlla nome, potenza e orari del carico'); return; }
+    s.loadProfiles = [...(s.loadProfiles || []), profile];
+    $('load-name').value = ''; await saveSystem(s);
+  });
+  $('load-list').addEventListener('click', async e => {
+    const btn = e.target.closest('[data-remove-load]'); if (!btn) return;
+    const s = active(); if (!s) return;
+    s.loadProfiles = (s.loadProfiles || []).filter(p => p.id !== btn.dataset.removeLoad);
+    await saveSystem(s);
+  });
   $('login-form').addEventListener('submit', async e => {
     e.preventDefault();
     const btn = $('login-btn');

@@ -26,3 +26,17 @@
 @media(max-width:390px){
   .balance-grid{grid-template-columns:1fr}
 }
+/* Vibe Solar 5.3 — load planner and 72-hour outlook */
+.load-planner-panel,.horizon-panel{margin-top:22px}
+.load-form{display:grid;grid-template-columns:1.35fr .8fr .8fr .8fr auto;gap:12px;align-items:end;margin:18px 0}
+.load-form label{display:flex;flex-direction:column;gap:7px;color:var(--muted);font-size:12px}
+.load-form input{width:100%;min-width:0;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;color:var(--text);font:inherit}
+.load-list{display:grid;gap:8px;margin-top:12px}
+.load-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.018)}
+.load-item>div{display:grid;gap:4px}.load-item small{color:var(--muted)}
+.load-summary,.horizon-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.load-summary>div,.horizon-grid>div{padding:14px;border-radius:12px;background:var(--surface2);display:grid;gap:6px}
+.load-summary span,.horizon-grid span{font-size:12px;color:var(--muted)}
+.load-summary b,.horizon-grid b{font-size:20px;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.load-form{grid-template-columns:repeat(2,minmax(0,1fr))}.load-form button{grid-column:span 2}}
+@media(max-width:560px){.load-form{grid-template-columns:1fr}.load-form button{grid-column:auto}.load-summary,.horizon-grid{grid-template-columns:1fr 1fr}.load-summary b,.horizon-grid b{font-size:17px}}

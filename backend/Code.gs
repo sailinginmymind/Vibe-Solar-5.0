@@ -1,5 +1,5 @@
 /**
- * VIBE SOLAR 5.2 — Google Apps Script backend
+ * VIBE SOLAR 5.3 — Google Apps Script backend
  * Mantiene la struttura Login esistente (username in A, password in B)
  * e le azioni legacy login / salvaDatiCamper / getDatiCamper.
  * Estende Systems con i parametri del motore energetico V5.
@@ -33,6 +33,7 @@ const SYSTEM_HEADERS = [
   'Consumo_Medio_W',
   'Ore_Consumo',
   'Origine_Dati',
+  'Profili_Carico_JSON',
   'UltimaModifica'
 ];
 
@@ -144,6 +145,7 @@ function readSystems_(username) {
       avgLoadW: num_(r, h, 'Consumo_Medio_W', 80),
       loadHours: num_(r, h, 'Ore_Consumo', 24),
       source: str_(r, h, 'Origine_Dati', 'simulation'),
+      loadProfiles: (() => { try { const raw = str_(r, h, 'Profili_Carico_JSON', '[]'); const parsed = JSON.parse(raw || '[]'); return Array.isArray(parsed) ? parsed : []; } catch (e) { return []; } })(),
       updatedAt: r[h['UltimaModifica']]
         ? new Date(r[h['UltimaModifica']]).toISOString()
         : ''
@@ -199,6 +201,7 @@ function saveSystem_(username, s) {
       Consumo_Medio_W: n(s.avgLoadW, 80),
       Ore_Consumo: n(s.loadHours, 24),
       Origine_Dati: String(s.source || 'simulation'),
+      Profili_Carico_JSON: JSON.stringify(Array.isArray(s.loadProfiles) ? s.loadProfiles : []),
       UltimaModifica: new Date()
     };
     // Preserve existing column order: new headers may have been appended to
