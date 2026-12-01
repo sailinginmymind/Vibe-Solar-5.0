@@ -1,5 +1,5 @@
 /**
- * VIBE SOLAR 5.0 — Google Apps Script backend
+ * VIBE SOLAR 5.2 — Google Apps Script backend
  * Mantiene la struttura Login esistente (username in A, password in B)
  * e le azioni legacy login / salvaDatiCamper / getDatiCamper.
  * Estende Systems con i parametri del motore energetico V5.
@@ -18,6 +18,7 @@ const SYSTEM_HEADERS = [
   'Batteria_Ah',
   'Tensione_V',
   'PowerStation_Wh',
+  'PowerStation_SOC_Percento',
   'Tilt_Gradi',
   'Azimuth_Gradi',
   'SOC_Percento',
@@ -128,6 +129,7 @@ function readSystems_(username) {
       batteryAh: num_(r, h, 'Batteria_Ah', 0),
       voltage: num_(r, h, 'Tensione_V', 12),
       powerStationWh: num_(r, h, 'PowerStation_Wh', 0),
+      powerStationSoc: val_(r, h, 'PowerStation_SOC_Percento', ''),
       tilt: num_(r, h, 'Tilt_Gradi', 0),
       azimuth: num_(r, h, 'Azimuth_Gradi', 180),
       soc: num_(r, h, 'SOC_Percento', 0),
@@ -173,32 +175,36 @@ function saveSystem_(username, s) {
       return Number.isFinite(x) ? x : d;
     };
 
-    const data = [
-      username,
-      s.id,
-      s.name,
-      n(s.panels, 0),
-      n(s.panelCount, 0),
-      n(s.batteryAh, 0),
-      n(s.voltage, 12),
-      n(s.powerStationWh, 0),
-      n(s.tilt, 0),
-      n(s.azimuth, 180),
-      n(s.soc, 0),
-      n(s.dod, 80),
-      n(s.chargeEff, 95),
-      n(s.dischargeEff, 95),
-      n(s.maxChargeW, 0),
-      n(s.maxDischargeW, 0),
-      n(s.losses, 0.14),
-      n(s.tempCoeff, -0.004),
-      n(s.noct, 45),
-      n(s.avgLoadW, 80),
-      n(s.loadHours, 24),
-      String(s.source || 'simulation'),
-      new Date()
-    ];
-
+    const fields = {
+      Username: username,
+      System_ID: s.id,
+      Nome: s.name,
+      Pannelli_Wp: n(s.panels, 0),
+      Numero_Pannelli: n(s.panelCount, 0),
+      Batteria_Ah: n(s.batteryAh, 0),
+      Tensione_V: n(s.voltage, 12),
+      PowerStation_Wh: n(s.powerStationWh, 0),
+      PowerStation_SOC_Percento: s.powerStationSoc === null || s.powerStationSoc === '' ? '' : n(s.powerStationSoc, 0),
+      Tilt_Gradi: n(s.tilt, 0),
+      Azimuth_Gradi: n(s.azimuth, 180),
+      SOC_Percento: n(s.soc, 0),
+      DoD_Percento: n(s.dod, 80),
+      Efficienza_Carica: n(s.chargeEff, 95),
+      Efficienza_Scarica: n(s.dischargeEff, 95),
+      Max_Carica_W: n(s.maxChargeW, 0),
+      Max_Scarica_W: n(s.maxDischargeW, 0),
+      Perdite_Sistema: n(s.losses, 0.14),
+      Coeff_Temperatura: n(s.tempCoeff, -0.004),
+      NOCT: n(s.noct, 45),
+      Consumo_Medio_W: n(s.avgLoadW, 80),
+      Ore_Consumo: n(s.loadHours, 24),
+      Origine_Dati: String(s.source || 'simulation'),
+      UltimaModifica: new Date()
+    };
+    // Preserve existing column order: new headers may have been appended to
+    // older user spreadsheets by ensureSystems_().
+    const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    const data = headers.map(header => Object.prototype.hasOwnProperty.call(fields, header) ? fields[header] : '');
     if (row < 0) sh.appendRow(data);
     else sh.getRange(row, 1, 1, data.length).setValues([data]);
 

@@ -1,4 +1,4 @@
-const CACHE = 'vibe-solar-v5.0.0';
+const CACHE = 'vibe-solar-v5.2.0';
 const CORE = [
   './',
   './index.html',

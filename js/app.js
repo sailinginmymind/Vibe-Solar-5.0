@@ -467,11 +467,12 @@ function openEditor(s = null) {
   $('editor-title').textContent = s ? 'Modifica impianto' : 'Nuovo impianto';
   $('system-id').value = s?.id || '';
   $('system-name').value = s?.name || '';
-  $('system-panels').value = s?.panels ?? 400;
+  $('system-panels').value = s?.panels ?? 200;
   $('system-panel-count').value = s?.panelCount ?? 2;
   $('system-battery').value = s?.batteryAh ?? 100;
   $('system-voltage').value = s?.voltage ?? 12;
   $('system-ps').value = s?.powerStationWh ?? 0;
+  $('system-ps-soc').value = Number.isFinite(Number(s?.powerStationSoc)) && s?.powerStationSoc !== null ? s.powerStationSoc : '';
   $('system-tilt').value = s?.tilt ?? 30;
   $('system-azimuth').value = s?.azimuth ?? 180;
   $('system-soc').value = s?.soc ?? 65;
@@ -705,6 +706,7 @@ function bind() {
       batteryAh: num($('system-battery').value, 0),
       voltage: num($('system-voltage').value, 12),
       powerStationWh: num($('system-ps').value, 0),
+      powerStationSoc: $('system-ps-soc').value.trim() === '' ? null : Math.min(100, Math.max(0, num($('system-ps-soc').value, 0))),
       tilt: num($('system-tilt').value, 30),
       azimuth: num($('system-azimuth').value, 180),
       soc: num($('system-soc').value, 0),
