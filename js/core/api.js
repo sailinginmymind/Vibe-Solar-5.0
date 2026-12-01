@@ -7,6 +7,6 @@ export const API={
   login(username,password,device,browser){return this.post({action:'login',username,password,device,browser})},
   saveSystem(username,system){return this.post({action:'saveSystem',username,system})},
   loadSystems(username){return this.get('getSystems',{username})},
-  saveLegacySystem(username,system){return this.post({action:'salvaDatiCamper',username,nomeCamper:system.name,lineaA:system.panels,lineaB:0,batteriaAh:system.batteryAh,powerStationWh:system.powerStationWh})},
+  saveLegacySystem(username,system){return this.post({action:'salvaDatiCamper',username,nomeCamper:system.name,lineaA:(Number(system.panels)||0)*(Number(system.panelCount)||0),lineaB:0,batteriaAh:system.batteryAh,powerStationWh:system.powerStationWh})},
   loadLegacySystem(username){return this.get('getDatiCamper',{username})}
 };
