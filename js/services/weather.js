@@ -1,4 +1,4 @@
-const CACHE_KEY = 'vibe_solar_weather_v2';
+const CACHE_KEY = 'vibe_solar_weather_v3';
 const TTL = 15 * 60 * 1000;
 
 function readCache(key) {
@@ -32,12 +32,15 @@ export const Weather = {
     url.searchParams.set('latitude', latitude);
     url.searchParams.set('longitude', longitude);
     url.searchParams.set('current',
-      'temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,shortwave_radiation,direct_normal_irradiance,diffuse_radiation,precipitation');
+      'temperature_2m,apparent_temperature,relative_humidity_2m,cloud_cover,wind_speed_10m,wind_gusts_10m,shortwave_radiation,direct_normal_irradiance,diffuse_radiation,precipitation,weather_code,is_day');
     url.searchParams.set('hourly',
-      'temperature_2m,cloud_cover,shortwave_radiation,direct_normal_irradiance,diffuse_radiation,wind_speed_10m,precipitation_probability');
-    url.searchParams.set('daily', 'sunrise,sunset,shortwave_radiation_sum');
+      'temperature_2m,apparent_temperature,relative_humidity_2m,cloud_cover,shortwave_radiation,direct_normal_irradiance,diffuse_radiation,wind_speed_10m,precipitation_probability,precipitation,weather_code');
+    url.searchParams.set('daily', 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,shortwave_radiation_sum');
     url.searchParams.set('timezone', 'auto');
     url.searchParams.set('forecast_days', '7');
+    url.searchParams.set('temperature_unit', 'celsius');
+    url.searchParams.set('wind_speed_unit', 'kmh');
+    url.searchParams.set('precipitation_unit', 'mm');
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timeout = controller ? setTimeout(() => controller.abort(), 12000) : null;

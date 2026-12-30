@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Vibe Solar">
-  <meta name="description" content="Vibe Solar 5.4 — controllo e simulazione dei tuoi impianti energetici.">
-  <title>Vibe Solar 5.4</title>
+  <meta name="description" content="Vibe Solar 5.5 — monitoraggio energetico, posizione e previsioni meteo.">
+  <title>Vibe Solar 5.5</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -19,7 +19,7 @@
     <div class="login-card">
       <div class="brand-mark">☀</div>
       <div class="eyebrow">ENERGY MANAGEMENT</div>
-      <h1>Vibe Solar <span>5.4</span></h1>
+      <h1>Vibe Solar <span>5.5</span></h1>
       <p class="muted">Il tuo ecosistema energetico, in un unico posto.</p>
       <form id="login-form">
         <label>Username<input id="username" autocomplete="username" required placeholder="Il tuo username"></label>
@@ -28,17 +28,18 @@
         <button class="btn primary full" id="login-btn">Accedi <span>→</span></button>
         <p id="login-error" class="error" role="alert"></p>
       </form>
-      <div class="login-foot">Accesso tramite Google Apps Script · V5.4</div>
+      <div class="login-foot">Accesso tramite Google Apps Script · V5.5</div>
     </div>
   </div>
 
   <div id="app-shell" class="app-shell hidden">
     <aside class="sidebar">
-      <a class="brand" href="#overview"><span class="brand-icon">☀</span><span>VIBE <b>SOLAR</b><small>ENERGY INTELLIGENCE 5.4</small></span></a>
+      <a class="brand" href="#overview"><span class="brand-icon">☀</span><span>VIBE <b>SOLAR</b><small>ENERGY INTELLIGENCE 5.5</small></span></a>
       <div class="side-label">WORKSPACE</div>
       <nav id="main-nav">
         <button class="nav-item active" data-view="overview"><span>◫</span> Panoramica</button>
         <button class="nav-item" data-view="systems"><span>▦</span> I miei impianti</button>
+        <button class="nav-item" data-view="location"><span>⌖</span> Posizione & Meteo</button>
         <button class="nav-item" data-view="analytics"><span>⌁</span> Produzione</button>
         <button class="nav-item" data-view="simulator"><span>◉</span> Simulatore</button>
         <button class="nav-item" data-view="control"><span>⌘</span> Energy Intelligence</button>
@@ -74,7 +75,7 @@
           <article class="hero-card">
             <div class="hero-top">
               <div>
-                <div class="card-label">PRODUZIONE SOLARE ISTANTANEA</div>
+                <div class="card-label">POTENZA FV PREVISTA</div>
                 <div class="hero-number"><span id="current-power">—</span><small>W</small></div>
                 <div class="trend positive" id="power-context">Stima aggiornata</div>
               </div>
@@ -84,21 +85,22 @@
             <div class="hero-bottom">
               <span>Potenza installata <b id="installed-power">0 Wp</b></span>
               <span>Efficienza stimata <b id="efficiency">—</b></span>
+              <span>Carico medio <b id="dashboard-load">— W</b></span>
             </div>
           </article>
 
           <article class="metric-card">
             <div class="metric-head"><span>ENERGIA OGGI</span><span class="metric-icon amber">↗</span></div>
             <div class="metric-value"><span id="energy-today">—</span><small>kWh</small></div>
-            <div class="metric-foot">Produzione stimata giornaliera</div>
+            <div class="metric-foot">Energia prevista per oggi</div>
             <div class="sparkline" id="energy-spark"></div>
           </article>
 
           <article class="metric-card">
-            <div class="metric-head"><span>STATO BATTERIA</span><span class="metric-icon green">▰</span></div>
+            <div class="metric-head"><span>STATO BATTERIA CONFIGURATO</span><span class="metric-icon green">▰</span></div>
             <div class="metric-value"><span id="battery-soc">—</span><small>%</small></div>
             <div class="soc-track"><span id="soc-fill"></span></div>
-            <div class="metric-foot"><b id="battery-capacity">—</b> capacità nominale</div>
+            <div class="metric-foot"><b id="battery-capacity">—</b> capacità · autonomia <b id="battery-autonomy">—</b></div>
           </article>
         </div>
 
@@ -139,7 +141,7 @@
           <article class="panel weather-panel">
             <div class="panel-head">
               <div><div class="eyebrow">CONDIZIONI LOCALI</div><h3>Meteo e irraggiamento</h3></div>
-              <span class="weather-symbol">◌</span>
+              <div class="weather-head-actions"><button class="text-btn" data-goto="location">Dettagli →</button><span class="weather-symbol">◌</span></div>
             </div>
 
             <div class="weather-location">
@@ -215,6 +217,43 @@
             <div><span>Eccedenza</span><b id="balance-surplus">—</b></div>
           </div>
         </article>
+      </section>
+
+      <section id="view-location" class="view">
+        <div class="page-intro location-intro">
+          <div><div class="eyebrow">CONTESTO AMBIENTALE</div><h1>Posizione & Meteo</h1><p class="muted">La posizione del camper, le condizioni locali e le previsioni che alimentano il modello fotovoltaico.</p></div>
+          <div class="location-toolbar"><button class="btn secondary" id="location-gps-page">⌖ Usa GPS</button><button class="btn primary" id="location-refresh-page">↻ Aggiorna dati</button></div>
+        </div>
+        <div class="location-layout">
+          <article class="panel location-current-panel">
+            <div class="panel-head"><div><div class="eyebrow">POSIZIONE ATTIVA</div><h3 id="location-page-name">Posizione non impostata</h3></div><span class="source-pill" id="location-source-pill"><i></i> NON DEFINITA</span></div>
+            <div class="location-coordinate-grid">
+              <div><span>LATITUDINE</span><b id="location-lat">—</b></div><div><span>LONGITUDINE</span><b id="location-lon">—</b></div><div><span>PRECISIONE GPS</span><b id="location-accuracy">—</b></div><div><span>RILEVATA / IMPOSTATA</span><b id="location-updated">—</b></div>
+            </div>
+            <div class="location-edit-row"><button class="mini-action" id="location-manual-toggle">Cerca una località</button><button class="mini-action danger" id="location-clear-btn">Rimuovi posizione</button></div>
+            <div id="location-manual-page" class="manual-location hidden"><input id="location-query-page" placeholder="Città, località o CAP"><button class="mini-action" id="location-search-page">Cerca</button></div>
+            <div class="location-map-wrap"><iframe id="location-map" title="Mappa della posizione del camper" loading="lazy" referrerpolicy="no-referrer" src="about:blank"></iframe><div id="location-map-empty" class="location-map-empty"><span>⌖</span><b>Nessuna posizione selezionata</b><small>Usa il GPS o cerca una località per visualizzare la mappa.</small></div></div>
+            <p class="note">La posizione GPS viene richiesta solo quando premi il pulsante. Puoi usare una località manuale senza concedere l'accesso alla posizione.</p>
+          </article>
+          <article class="panel location-weather-panel">
+            <div class="panel-head"><div><div class="eyebrow">METEO ATTUALE</div><h3>Condizioni ambientali</h3></div><span class="weather-symbol" id="weather-icon-large">☀</span></div>
+            <div class="weather-current-hero"><div><b id="weather-page-temp">—°</b><span id="weather-page-description">In attesa dei dati meteo</span></div><div class="weather-feels">Percepita <b id="weather-feels">—</b></div></div>
+            <div class="weather-detail-grid">
+              <div><span>Nuvolosità</span><b id="weather-page-cloud">—</b></div><div><span>Umidità</span><b id="weather-humidity">—</b></div><div><span>Vento</span><b id="weather-page-wind">—</b></div><div><span>Raffiche</span><b id="weather-gust">—</b></div><div><span>Pioggia</span><b id="weather-precip">—</b></div><div><span>Irraggiamento</span><b id="weather-page-rad">—</b></div>
+            </div>
+            <div class="sun-times"><div><span>ALBA</span><b id="weather-sunrise">—</b></div><div><span>TRAMONTO</span><b id="weather-sunset">—</b></div><div><span>UV MAX</span><b id="weather-uv">—</b></div></div>
+            <div class="weather-meta"><span id="weather-page-updated">Meteo non caricato</span><button class="text-btn" id="weather-page-refresh">Aggiorna →</button></div>
+          </article>
+        </div>
+        <article class="panel forecast-panel">
+          <div class="panel-head"><div><div class="eyebrow">PREVISIONE ORARIA</div><h3>Prossime 12 ore</h3></div><span class="subtle-tag" id="hourly-forecast-source">OPEN-METEO</span></div>
+          <div id="weather-hourly-strip" class="weather-hourly-strip"><p class="muted">Carica il meteo per visualizzare le previsioni orarie.</p></div>
+        </article>
+        <article class="panel forecast-panel">
+          <div class="panel-head"><div><div class="eyebrow">TENDENZA METEO</div><h3>Prossimi 7 giorni</h3></div><span class="subtle-tag">PREVISIONE</span></div>
+          <div id="weather-daily-grid" class="weather-daily-grid"><p class="muted">Le previsioni giornaliere appariranno qui.</p></div>
+        </article>
+        <p class="note location-disclaimer">Le previsioni meteorologiche descrivono le condizioni ambientali nell'area selezionata. La produzione fotovoltaica resta una stima del modello: orientamento, ombreggiamenti, sporco, temperatura dei moduli e condizioni reali possono modificarla.</p>
       </section>
 
       <section id="view-systems" class="view">
@@ -369,20 +408,20 @@
             <div class="setting-row"><span>Simulazioni</span><b class="status-enabled">Attive</b></div>
             <div class="setting-row"><span>Dati hardware</span><b class="muted">Non collegati</b></div>
             <div class="setting-row"><span>Previsioni meteo</span><b>Open-Meteo</b></div>
-            <p class="note">La V5 distingue stime, previsioni e dati manuali. Il collegamento hardware sarà aggiunto in una fase successiva.</p>
+            <p class="note">La V5.5 distingue stime, previsioni e dati manuali. Il collegamento hardware sarà aggiunto in una fase successiva.</p>
           </article>
           <article class="panel">
             <div class="eyebrow">APPLICAZIONE</div>
-            <h3>Vibe Solar 5.4</h3>
+            <h3>Vibe Solar 5.5</h3>
             <p class="muted">Progressive Web App · Multi-impianto · Modulare</p>
-            <div class="setting-row"><span>Versione</span><b>5.4.0</b></div>
+            <div class="setting-row"><span>Versione</span><b>5.5.0</b></div>
             <div class="setting-row"><span>Cache offline</span><b>Attiva</b></div>
             <div class="setting-row"><span>Motore solare</span><b>Posizione + meteo</b></div>
           </article>
         </div>
       </section>
 
-      <footer class="app-footer"><span>VIBE SOLAR <b>5.4</b></span><span>Energy, made visible.</span></footer>
+      <footer class="app-footer"><span>VIBE SOLAR <b>5.5</b></span><span>Energy, made visible.</span></footer>
     </main>
   </div>
 

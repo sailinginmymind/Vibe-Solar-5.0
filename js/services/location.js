@@ -29,6 +29,9 @@ export const LocationService = {
             lat: pos.coords.latitude,
             lon: pos.coords.longitude,
             accuracy: pos.coords.accuracy,
+            altitude: Number.isFinite(pos.coords.altitude) ? pos.coords.altitude : null,
+            heading: Number.isFinite(pos.coords.heading) ? pos.coords.heading : null,
+            speed: Number.isFinite(pos.coords.speed) ? pos.coords.speed : null,
             label: 'Posizione GPS',
             source: 'gps',
             updatedAt: new Date().toISOString()
@@ -42,7 +45,7 @@ export const LocationService = {
           };
           reject(new Error(messages[err.code] || 'Posizione non disponibile'));
         },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 600000 }
+        { enableHighAccuracy: true, timeout: 18000, maximumAge: 120000 }
       );
     });
   },

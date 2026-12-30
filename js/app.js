@@ -251,6 +251,7 @@ function switchView(name) {
     analytics: ['ENERGY ANALYTICS', 'Produzione'],
     simulator: ['SOLAR LAB', 'Simulatore'],
     control: ['ENERGY INTELLIGENCE', 'Energy Intelligence'],
+    location: ['LOCATION & WEATHER', 'Posizione & Meteo'],
     settings: ['PREFERENCES', 'Configurazione']
   };
 
@@ -259,6 +260,7 @@ function switchView(name) {
 
   if (name === 'simulator') updateSimulator();
   if (name === 'control') renderControlCenter();
+  if (name === 'location') renderLocationWeather();
 }
 
 function buildForecast() {
@@ -372,6 +374,9 @@ function renderAll() {
   });
 
   $('current-power').textContent = fmt(currentPower);
+  $('power-context').textContent = forecast.source === 'forecast' ? 'Stima da previsione meteo oraria' : 'Profilo simulato · non misurato';
+  $('dashboard-load').textContent = `${fmt(Number(s.avgLoadW) || 0)} W`;
+  $('battery-autonomy').textContent = Number.isFinite(battery.autonomyH) ? `${fmt(battery.autonomyH)} h` : '—';
   $('installed-power').textContent = `${fmt(wp)} Wp`;
   $('efficiency').textContent = `${Math.round(
     (currentPower / Math.max(1, wp)) * 100
@@ -385,6 +390,8 @@ function renderAll() {
     .toFixed(2)
     .replace('.', ',');
   $('battery-soc').textContent = fmt(s.soc);
+  $('power-context').classList.toggle('positive', forecast.source === 'forecast');
+  $('power-context').classList.toggle('muted', forecast.source !== 'forecast');
   $('soc-fill').style.width = `${Math.min(100, Number(s.soc) || 0)}%`;
   $('battery-capacity').textContent = `${fmt(battery.capacityWh)} Wh`;
 
@@ -394,9 +401,9 @@ function renderAll() {
 
   $('source-pill').innerHTML = `<i></i> ${
     forecast.source === 'forecast'
-      ? 'PREVISIONE METEO'
+      ? 'STIMA DA METEO'
       : s.source === 'manual'
-      ? 'DATI MANUALI'
+      ? 'CONFIGURAZIONE MANUALE'
       : 'SIMULAZIONE'
   }`;
 
@@ -675,7 +682,9 @@ function updateWeatherUI() {
     $('weather-temp').textContent = `${Math.round(
       w.current.temperature_2m
     )}°`;
-    $('weather-desc').textContent = 'Condizioni attuali · Open-Meteo';
+    $('weather-desc').textContent = weatherDescription(w.current.weather_code);
+    const weatherSymbol = document.querySelector('.weather-symbol');
+    if (weatherSymbol) weatherSymbol.textContent = weatherIcon(w.current.weather_code, w.current.is_day);
     $('weather-cloud').textContent = `${w.current.cloud_cover}%`;
     $('weather-wind').textContent = `${w.current.wind_speed_10m} km/h`;
     $('weather-rad').textContent = `${
@@ -683,9 +692,7 @@ function updateWeatherUI() {
       w.current.direct_normal_irradiance ??
       '—'
     } W/m²`;
-    $('weather-updated').textContent = `Aggiornato ${new Date(
-      w.fetchedAt
-    ).toLocaleString('it-IT')}`;
+    $('weather-updated').textContent = `${w.cacheStatus === 'stale-cache' ? 'Cache non aggiornata · ' : ''}Aggiornato ${new Date(w.fetchedAt).toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'})}`;
   } else {
     $('weather-temp').textContent = '—°';
     $('weather-desc').textContent = 'Dati meteo non caricati';
@@ -693,7 +700,124 @@ function updateWeatherUI() {
     $('weather-wind').textContent = '—';
     $('weather-rad').textContent = '—';
     $('weather-updated').textContent = 'Meteo non caricato';
+    const weatherSymbol = document.querySelector('.weather-symbol');
+    if (weatherSymbol) weatherSymbol.textContent = '◌';
   }
+  renderLocationWeather();
+}
+
+function weatherDescription(code) {
+  const n = Number(code);
+  if (n === 0) return 'Cielo sereno';
+  if ([1,2].includes(n)) return 'Poco nuvoloso';
+  if (n === 3) return 'Coperto';
+  if ([45,48].includes(n)) return 'Nebbia';
+  if ([51,53,55,56,57].includes(n)) return 'Pioviggine';
+  if ([61,63,65,66,67,80,81,82].includes(n)) return 'Pioggia';
+  if ([71,73,75,77,85,86].includes(n)) return 'Neve';
+  if ([95,96,99].includes(n)) return 'Temporale';
+  return 'Condizioni variabili';
+}
+
+function weatherIcon(code, isDay = 1) {
+  const n = Number(code);
+  if ([95,96,99].includes(n)) return '⛈';
+  if ([71,73,75,77,85,86].includes(n)) return '❄';
+  if ([61,63,65,66,67,80,81,82,51,53,55,56,57].includes(n)) return '🌧';
+  if ([45,48].includes(n)) return '🌫';
+  if (n === 0) return Number(isDay) ? '☀' : '☾';
+  if ([1,2].includes(n)) return Number(isDay) ? '🌤' : '☁';
+  return '☁';
+}
+
+function renderLocationWeather() {
+  const loc = state.location;
+  const w = state.weather;
+  const set = (id, value) => { const el = $(id); if (el) el.textContent = value; };
+  set('location-page-name', loc?.label || 'Posizione non impostata');
+  set('location-lat', loc ? Number(loc.lat).toFixed(5) + '°' : '—');
+  set('location-lon', loc ? Number(loc.lon).toFixed(5) + '°' : '—');
+  set('location-accuracy', loc?.accuracy ? `± ${Math.round(loc.accuracy)} m` : (loc?.source === 'manual' ? 'Località manuale' : '—'));
+  set('location-updated', loc?.updatedAt ? new Date(loc.updatedAt).toLocaleString('it-IT', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '—');
+  const source = $('location-source-pill');
+  if (source) source.innerHTML = `<i></i> ${loc?.source === 'gps' ? 'GPS' : loc?.source === 'manual' ? 'MANUALE' : 'NON DEFINITA'}`;
+  const map = $('location-map');
+  const empty = $('location-map-empty');
+  if (map && empty) {
+    if (loc && Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lon))) {
+      const lat = Number(loc.lat), lon = Number(loc.lon), delta = 0.012;
+      const bbox = [lon-delta, lat-delta, lon+delta, lat+delta].join('%2C');
+      const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat}%2C${lon}`;
+      if (map.dataset.locationKey !== `${lat},${lon}`) { map.src = mapUrl; map.dataset.locationKey = `${lat},${lon}`; }
+      map.classList.add('visible'); empty.classList.add('hidden');
+    } else { if (map.dataset.locationKey) map.src = 'about:blank'; map.dataset.locationKey = ''; map.classList.remove('visible'); empty.classList.remove('hidden'); }
+  }
+  if (w?.current) {
+    const c = w.current, d = w.daily || {}, h = w.hourly || {};
+    set('weather-page-temp', `${Math.round(c.temperature_2m)}°`);
+    set('weather-page-description', weatherDescription(c.weather_code));
+    set('weather-feels', `${Math.round(c.apparent_temperature ?? c.temperature_2m)} °C`);
+    set('weather-page-cloud', `${c.cloud_cover ?? '—'}%`);
+    set('weather-humidity', `${c.relative_humidity_2m ?? '—'}%`);
+    set('weather-page-wind', `${Math.round(c.wind_speed_10m ?? 0)} km/h`);
+    set('weather-gust', `${Math.round(c.wind_gusts_10m ?? 0)} km/h`);
+    set('weather-precip', `${Number(c.precipitation ?? 0).toLocaleString('it-IT')} mm`);
+    set('weather-page-rad', `${Math.round(c.shortwave_radiation ?? 0)} W/m²`);
+    set('weather-icon-large', weatherIcon(c.weather_code, c.is_day));
+    const localDate = String(c.time || new Date().toISOString()).slice(0,10);
+    const foundDay = (d.time || []).findIndex(x => x === localDate);
+    const dayIndex = Math.max(0, foundDay);
+    set('weather-sunrise', d.sunrise?.[dayIndex] ? d.sunrise[dayIndex].slice(11,16) : '—');
+    set('weather-sunset', d.sunset?.[dayIndex] ? d.sunset[dayIndex].slice(11,16) : '—');
+    set('weather-uv', Number.isFinite(Number(d.uv_index_max?.[dayIndex])) ? Number(d.uv_index_max[dayIndex]).toFixed(1).replace('.', ',') : '—');
+    set('weather-page-updated', `${w.cacheStatus === 'stale-cache' ? 'Dati in cache · ' : ''}Aggiornato ${w.fetchedAt ? new Date(w.fetchedAt).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}) : '—'}`);
+    renderHourlyWeather(h, w);
+    renderDailyWeather(d);
+  } else {
+    ['weather-page-temp','weather-page-description','weather-feels','weather-page-cloud','weather-humidity','weather-page-wind','weather-gust','weather-precip','weather-page-rad','weather-sunrise','weather-sunset','weather-uv'].forEach(id => set(id, '—'));
+    set('weather-page-updated', 'Meteo non caricato');
+    set('weather-icon-large', '◌');
+    const hourlyRoot = $('weather-hourly-strip');
+    const dailyRoot = $('weather-daily-grid');
+    if (hourlyRoot) hourlyRoot.innerHTML = '<p class="muted">Imposta una posizione e aggiorna il meteo per caricare le previsioni orarie.</p>';
+    if (dailyRoot) dailyRoot.innerHTML = '<p class="muted">Le previsioni giornaliere non sono ancora disponibili.</p>';
+  }
+}
+
+function renderHourlyWeather(hourly, weather) {
+  const root = $('weather-hourly-strip'); if (!root) return;
+  if (!hourly?.time?.length) { root.innerHTML = '<p class="muted">Previsione oraria non disponibile.</p>'; return; }
+  const offset = Number(weather.utc_offset_seconds) || 0;
+  const nowLocal = Date.now() + offset * 1000;
+  const toLocalEpoch = value => { const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); return m ? Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5]) : NaN; };
+  let start = hourly.time.findIndex(t => toLocalEpoch(t) >= nowLocal - 3600000);
+  if (start < 0) start = 0;
+  const cards = hourly.time.slice(start, start + 12);
+  root.innerHTML = cards.map((time, j) => {
+    const i = start + j;
+    const label = time.slice(11,16);
+    const code = hourly.weather_code?.[i];
+    const temp = Math.round(hourly.temperature_2m?.[i] ?? 0);
+    const cloud = Math.round(hourly.cloud_cover?.[i] ?? 0);
+    const rad = Math.round(hourly.shortwave_radiation?.[i] ?? 0);
+    const rain = Number(hourly.precipitation_probability?.[i] ?? 0);
+    return `<div class="weather-hour"><span>${label}</span><b class="weather-hour-icon">${weatherIcon(code, 1)}</b><strong>${temp}°</strong><small>${cloud}% nuvole</small><small>${rad} W/m²</small>${rain >= 20 ? `<em>${Math.round(rain)}% pioggia</em>` : '<em>—</em>'}</div>`;
+  }).join('');
+}
+
+function renderDailyWeather(daily) {
+  const root = $('weather-daily-grid'); if (!root) return;
+  if (!daily?.time?.length) { root.innerHTML = '<p class="muted">Previsione giornaliera non disponibile.</p>'; return; }
+  root.innerHTML = daily.time.slice(0,7).map((day,i) => {
+    const date = new Date(`${day}T12:00:00`);
+    const label = i === 0 ? 'Oggi' : new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'2-digit'}).format(date);
+    const code = daily.weather_code?.[i];
+    const min = Math.round(daily.temperature_2m_min?.[i] ?? 0);
+    const max = Math.round(daily.temperature_2m_max?.[i] ?? 0);
+    const rain = Math.round(daily.precipitation_probability_max?.[i] ?? 0);
+    const solar = Number(daily.shortwave_radiation_sum?.[i] ?? 0);
+    return `<div class="weather-day"><span>${label}</span><b>${weatherIcon(code,1)}</b><strong>${max}° <small>${min}°</small></strong><small>${rain}% pioggia</small><small>${solar.toFixed(1)} MJ/m²</small></div>`;
+  }).join('');
 }
 
 async function refreshWeather(showToast = true, force = false) {
@@ -738,6 +862,7 @@ async function useGps() {
     const loc = await LocationService.gps();
     LocationService.save(loc);
     state.location = loc;
+    state.weather = null;
     renderAll();
     await refreshWeather(true, true);
   } catch (e) {
@@ -745,27 +870,33 @@ async function useGps() {
   }
 }
 
-async function searchLocation() {
-  const q = $('location-query').value.trim();
+async function searchLocation(queryOverride = null) {
+  const q = String(queryOverride ?? $('location-query')?.value ?? '').trim();
   if (!q) {
     toast('Inserisci una località');
     return;
   }
 
   const btn = $('location-search-btn');
+  const pageBtn = $('location-search-page');
   if (btn) btn.disabled = true;
+  if (pageBtn) pageBtn.disabled = true;
 
   try {
     const loc = await LocationService.search(q);
     LocationService.save(loc);
     state.location = loc;
-    $('manual-location-form').classList.add('hidden');
+    state.weather = null;
+    $('manual-location-form')?.classList.add('hidden');
+    $('location-manual-page')?.classList.add('hidden');
+    if ($('location-query-page')) $('location-query-page').value = q;
     renderAll();
     await refreshWeather(true, true);
   } catch (e) {
     toast(e.message || 'Località non trovata');
   } finally {
     if (btn) btn.disabled = false;
+    if (pageBtn) pageBtn.disabled = false;
   }
 }
 
@@ -787,7 +918,7 @@ function bind() {
     downloadBlob('vibe-solar-simulazione.csv', '\ufeff' + csv, 'text/csv;charset=utf-8');
   });
   $('control-export-json')?.addEventListener('click', () => {
-    const payload = { app:'Vibe Solar', version:'5.4.0', exportedAt:new Date().toISOString(), activeId:state.activeId, systems:state.systems, location:state.location, tariffs:{buy:$('control-tariff').value,export:$('control-export').value,co2:$('control-co2').value} };
+    const payload = { app:'Vibe Solar', version:'5.5.0', exportedAt:new Date().toISOString(), activeId:state.activeId, systems:state.systems, location:state.location, tariffs:{buy:$('control-tariff').value,export:$('control-export').value,co2:$('control-co2').value} };
     downloadBlob('vibe-solar-backup.json', JSON.stringify(payload,null,2), 'application/json');
   });
   $('load-form').addEventListener('submit', async e => {
@@ -936,7 +1067,18 @@ function bind() {
     $('manual-location-form').classList.toggle('hidden');
   });
 
-  $('location-search-btn').addEventListener('click', searchLocation);
+  $('location-search-btn').addEventListener('click', () => searchLocation());
+  $('location-gps-page').addEventListener('click', useGps);
+  $('location-refresh-page').addEventListener('click', () => refreshWeather(true, true));
+  $('weather-page-refresh').addEventListener('click', () => refreshWeather(true, true));
+  $('location-manual-toggle').addEventListener('click', () => $('location-manual-page').classList.toggle('hidden'));
+  $('location-search-page').addEventListener('click', () => searchLocation($('location-query-page').value));
+  $('location-query-page').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); searchLocation($('location-query-page').value); } });
+  $('location-clear-btn').addEventListener('click', () => {
+    if (!confirm('Rimuovere la posizione salvata?')) return;
+    LocationService.clear(); state.location = null; state.weather = null;
+    renderAll(); toast('Posizione rimossa');
+  });
 
   $('location-query').addEventListener('keydown', e => {
     if (e.key === 'Enter') {
