@@ -18,7 +18,7 @@ PWA modulare per configurare e simulare più impianti fotovoltaici. Frontend sta
 4. Il backend Apps Script non richiede modifiche per queste funzionalità.
 5. Riapri la PWA online per aggiornare il Service Worker; se necessario chiudi e riapri la PWA.
 
-## Test
+## Test.
 Esegui `npm test` con Node.js 20 o superiore.
 
 ## Limiti importanti
